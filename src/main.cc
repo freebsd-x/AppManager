@@ -100,6 +100,7 @@ int main() {
 
                     auto info_col = std::make_shared<FlexColumn>(
                         std::vector<std::shared_ptr<Widget>>{name_lbl, ver_lbl});
+                    info_col->setGap(3);
 
                     auto remove_btn = std::make_shared<ButtonWidget>(
                         std::make_shared<TextWidget>("Remove", 13.0f),
@@ -159,6 +160,9 @@ int main() {
     auto input_row = std::make_shared<FlexRow>(
         std::vector<std::shared_ptr<Widget>>{path_input, install_btn});
     input_row->setPadding(4);
+    input_row->setGap(8);
+    input_row->setCrossAxisAlignment(CrossAxisAlignment::Center);
+    path_input->setFlexGrow(1.0f);
 
     auto install_header = std::make_shared<TextWidget>("INSTALL", 13.0f);
     install_header->setColor({0.55f, 0.55f, 0.6f, 1.0f});
@@ -177,6 +181,7 @@ int main() {
     auto progress_col = std::make_shared<FlexColumn>(
         std::vector<std::shared_ptr<Widget>>{status_label, progress_bar});
     progress_col->setPadding(4);
+    progress_col->setGap(8);
     auto s_status = std::make_shared<CardWidget>(progress_col);
 
     // ── Installed apps section ────────────────────────────────────────────
@@ -189,7 +194,9 @@ int main() {
     installed_header->setPadding(4);
 
     auto header_row = std::make_shared<FlexRow>(
-        std::vector<std::shared_ptr<Widget>>{installed_header, refresh_btn});
+        std::vector<std::shared_ptr<Widget>>{installed_header,
+            std::make_shared<Spacer>(1, 1, true), refresh_btn});
+    header_row->setCrossAxisAlignment(CrossAxisAlignment::Center);
 
     auto s_apps = std::make_shared<CardWidget>(app_list_col);
 
@@ -243,6 +250,7 @@ int main() {
 
                     auto info_col = std::make_shared<FlexColumn>(
                         std::vector<std::shared_ptr<Widget>>{name_w, meta_w});
+                    info_col->setGap(3);
 
                     // Remove button
                     auto rm_btn = std::make_shared<ButtonWidget>(
@@ -303,6 +311,9 @@ int main() {
     auto key_import_row = std::make_shared<FlexRow>(
         std::vector<std::shared_ptr<Widget>>{key_path_input, import_key_btn});
     key_import_row->setPadding(4);
+    key_import_row->setGap(8);
+    key_import_row->setCrossAxisAlignment(CrossAxisAlignment::Center);
+    key_path_input->setFlexGrow(1.0f);
 
     // Policy switch row
     require_switch->setOnChanged([signing_status](bool on) {
@@ -326,6 +337,7 @@ int main() {
         std::vector<std::shared_ptr<Widget>>{switch_label,
             std::make_shared<Spacer>(1, 1, true), require_switch});
     policy_row->setPadding(4);
+    policy_row->setCrossAxisAlignment(CrossAxisAlignment::Center);
 
     auto signing_header_row = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{
         std::make_shared<TextWidget>("PACKAGE SIGNING", 13.0f),
