@@ -193,152 +193,6 @@ int main() {
 
     auto s_apps = std::make_shared<CardWidget>(app_list_col);
 
-    // ── Discover / Remote Catalog section ────────────────────────────────────
-    auto discover_status = std::make_shared<TextWidget>("Run 'xpkg update' or click Refresh Catalog.", 12.0f);
-    discover_status->setColor({0.55f, 0.55f, 0.6f, 1.0f});
-
-    auto remote_list_col = std::make_shared<FlexColumn>(std::vector<std::shared_ptr<Widget>>{});
-
-    auto load_remote_page = std::make_shared<std::function<void(uint32_t)>>();
-    *load_remote_page = [remote_list_col, discover_status, load_remote_page](uint32_t page) {
-        auto* xbus = XApplication::getBus();
-        if (!xbus) return;
-
-        AppManagerPageRequest req{};
-        req.page_ = page;
-        xbus->Call("com.freebsdx.AppManager",
-            static_cast<uint32_t>(AppManagerCatalogOpcode::ListRemote),
-            {reinterpret_cast<const uint8_t*>(&req), sizeof(req)},
-            [remote_list_col, discover_status, load_remote_page, page](const XBusMessage& resp) {
-                AppManagerRemotePage pg{};
-                std::memcpy(&pg, resp.payload_, sizeof(pg));
-
-                if (page == 0) {
-                    remote_list_col->clearChildren();
-                    if (!pg.valid_) {
-                        discover_status->setText("No packages in catalog. Run 'xpkg update'.");
-                        return;
-                    }
-                    discover_status->setText(std::format("{} package(s) available.", pg.total_));
-                }
-
-                if (pg.valid_) {
-                    std::string name    = pg.name_;
-                    std::string ver     = pg.version_;
-                    std::string cat     = pg.category_;
-                    std::string desc    = pg.description_;
-                    std::string id      = pg.identifier_;
-                    uint32_t    size_kb = pg.size_kb_;
-                    bool        inst    = pg.installed_ != 0;
-
-                    auto name_w = std::make_shared<TextWidget>(name, 15.0f);
-                    auto meta_w = std::make_shared<TextWidget>(
-                        "v" + ver + "  \u2022  " + cat + (size_kb ? "  \u2022  " + std::to_string(size_kb) + " KB" : ""), 11.0f);
-                    meta_w->setColor({0.5f, 0.5f, 0.6f, 1.0f});
-                    auto desc_w = std::make_shared<TextWidget>(desc, 12.0f);
-                    desc_w->setColor({0.72f, 0.72f, 0.72f, 1.0f});
-
-                    auto info_col = std::make_shared<FlexColumn>(std::vector<std::shared_ptr<Widget>>{
-                        name_w, meta_w, std::make_shared<Spacer>(1,2), desc_w
-                    });
-
-                    std::shared_ptr<Widget> trailing;
-                    if (inst) {
-                        auto installed_lbl = std::make_shared<TextWidget>("\u2713 Installed", 12.0f);
-                        installed_lbl->setColor({0.4f, 0.8f, 0.4f, 1.0f});
-                        trailing = installed_lbl;
-                    } else {
-                        trailing = std::make_shared<ButtonWidget>(
-                            std::make_shared<TextWidget>("Install", 13.0f),
-                            [id]() {
-                                auto* xbus = XApplication::getBus();
-                                if (!xbus) return;
-                                AppManagerRemoteInstallRequest req{};
-                                std::strncpy(req.identifier_, id.c_str(), sizeof(req.identifier_)-1);
-                                xbus->Call("com.freebsdx.AppManager",
-                                    static_cast<uint32_t>(AppManagerCatalogOpcode::InstallRemote),
-                                    {reinterpret_cast<const uint8_t*>(&req), sizeof(req)},
-                                    [](const XBusMessage&){});
-                            });
-                    }
-
-                    auto tile = std::make_shared<ListTileWidget>();
-                    tile->setTitle(info_col).setTrailing(trailing);
-                    remote_list_col->addChild(tile);
-                    remote_list_col->addChild(std::make_shared<DividerWidget>(0.3f));
-
-                    if (pg.has_more_) {
-                        auto next_weak = std::weak_ptr<std::function<void(uint32_t)>>(load_remote_page);
-                        if (auto fn = next_weak.lock()) (*fn)(page + 1);
-                    }
-                }
-            });
-    };
-
-    // Search remote
-    auto remote_search_input = std::make_shared<TextInputWidget>("");
-    remote_search_input->setPlaceholder("Search packages...");
-    remote_search_input->setOnChanged([remote_list_col, discover_status](const std::string& q) {
-        auto* xbus = XApplication::getBus();
-        if (!xbus || q.size() < 2) return;
-        AppManagerSearchRequest req{};
-        std::strncpy(req.query_, q.c_str(), sizeof(req.query_)-1);
-        req.page_ = 0;
-        xbus->Call("com.freebsdx.AppManager",
-            static_cast<uint32_t>(AppManagerCatalogOpcode::SearchRemote),
-            {reinterpret_cast<const uint8_t*>(&req), sizeof(req)},
-            [remote_list_col, discover_status, q](const XBusMessage& resp) {
-                AppManagerRemotePage pg{};
-                std::memcpy(&pg, resp.payload_, sizeof(pg));
-                remote_list_col->clearChildren();
-                if (!pg.valid_) {
-                    discover_status->setText("No results for \"" + q + "\"");
-                    return;
-                }
-                discover_status->setText(std::format("{} result(s) for \"{}\"", pg.total_, q));
-                if (pg.valid_) {
-                    auto name_w = std::make_shared<TextWidget>(std::string(pg.name_), 15.0f);
-                    auto meta_w = std::make_shared<TextWidget>(
-                        "v" + std::string(pg.version_) + "  \u2022  " + std::string(pg.category_), 11.0f);
-                    meta_w->setColor({0.5f, 0.5f, 0.6f, 1.0f});
-                    auto tile = std::make_shared<ListTileWidget>();
-                    tile->setTitle(std::make_shared<FlexColumn>(std::vector<std::shared_ptr<Widget>>{name_w, meta_w}));
-                    remote_list_col->addChild(tile);
-                }
-            });
-    });
-
-    // Refresh Catalog button
-    auto refresh_catalog_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>("Refresh Catalog", 13.0f),
-        [discover_status, load_remote_page]() {
-            auto* xbus = XApplication::getBus();
-            if (!xbus) return;
-            discover_status->setText("Downloading catalog...");
-            xbus->Call("com.freebsdx.AppManager",
-                static_cast<uint32_t>(AppManagerCatalogOpcode::UpdateCatalog),
-                {}, [load_remote_page](const XBusMessage&) {
-                    // CatalogUpdated broadcast will arrive separately
-                });
-        });
-
-    auto discover_header_row = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{
-        std::make_shared<TextWidget>("DISCOVER", 13.0f),
-        std::make_shared<Spacer>(1, 1, true),
-        refresh_catalog_btn
-    });
-
-    auto s_discover = std::make_shared<CardWidget>(std::make_shared<FlexColumn>(
-        std::vector<std::shared_ptr<Widget>>{
-            discover_status,
-            std::make_shared<Spacer>(1, 8),
-            remote_search_input,
-            std::make_shared<Spacer>(1, 8),
-            std::make_shared<ScrollViewWidget>(remote_list_col)
-        }));
-
-    // ── Package Signing section ───────────────────────────────────────────────
-
     auto signing_status = std::make_shared<TextWidget>("Loading signing policy…", 12.0f);
     signing_status->setColor({0.55f, 0.55f, 0.6f, 1.0f});
 
@@ -506,10 +360,6 @@ int main() {
         std::make_shared<Spacer>(1, 4),
         s_apps,
         std::make_shared<Spacer>(1, 8),
-        discover_header_row,
-        std::make_shared<Spacer>(1, 4),
-        s_discover,
-        std::make_shared<Spacer>(1, 8),
         signing_header_row,
         std::make_shared<Spacer>(1, 4),
         s_signing,
@@ -520,16 +370,13 @@ int main() {
     auto root = std::make_shared<ScrollViewWidget>(content);
 
     return XApplication::Run(root, "/tmp/freebsdx.sock", true, false,
-        [rebuild, status_label, progress_bar, discover_status, load_remote_page,
-         load_keys_page, require_switch, signing_status](XBusClient& xbus) {
+        [rebuild, status_label, progress_bar, load_keys_page, require_switch, signing_status](XBusClient& xbus) {
             XApplication::setTitle("App Manager");
 
             // Initial load
             if (*rebuild) (*rebuild)();
 
             // Load catalog on startup
-            if (*load_remote_page) (*load_remote_page)(0);
-
             // Load signing policy and key list on startup
             xbus.Call("com.freebsdx.PackageSigning",
                 static_cast<uint32_t>(PackageSigningOpcode::GetPolicy),
@@ -544,8 +391,7 @@ int main() {
             if (*load_keys_page) (*load_keys_page)(0);
 
             // Broadcast handler
-            xbus.OnBroadcast([rebuild, status_label, progress_bar, discover_status,
-                               load_remote_page, load_keys_page, require_switch,
+            xbus.OnBroadcast([rebuild, status_label, progress_bar, load_keys_page, require_switch,
                                signing_status](const XBusMessage& msg) {
 
                 if (std::strcmp(msg.service_name_, "com.freebsdx.PackageSigning") == 0) {
@@ -570,18 +416,6 @@ int main() {
                 }
 
                 if (std::strcmp(msg.service_name_, "com.freebsdx.AppManager") != 0) return;
-
-                if (msg.opcode_ == static_cast<uint32_t>(AppManagerCatalogOpcode::CatalogUpdated)) {
-                    AppManagerCatalogState st{};
-                    std::memcpy(&st, msg.payload_, sizeof(st));
-                    if (st.error_) {
-                        discover_status->setText("Catalog update failed: " + std::string(st.error_msg_));
-                    } else {
-                        discover_status->setText(std::format("{} packages available.", st.total_packages_));
-                        if (*load_remote_page) (*load_remote_page)(0);
-                    }
-                    return;
-                }
 
                 if (msg.opcode_ != static_cast<uint32_t>(AppManagerOpcode::InstallProgress)) return;
 
