@@ -14,7 +14,7 @@ using namespace fbx::shared;
 
 // ─── App entry ────────────────────────────────────────────────────────────────
 
-struct AppEntry {
+struct ListedApp {
     std::string name;
     std::string identifier;
     std::string version;
@@ -23,8 +23,8 @@ struct AppEntry {
 // ─── Paginated ListApps ───────────────────────────────────────────────────────
 
 static void list_apps_all(XBusClient* xbus, uint32_t page,
-                           std::shared_ptr<std::vector<AppEntry>> out,
-                           std::function<void(std::vector<AppEntry>)> done) {
+                           std::shared_ptr<std::vector<ListedApp>> out,
+                           std::function<void(std::vector<ListedApp>)> done) {
     uint32_t page_req = page;
     xbus->Call("com.freebsdx.AppManager",
                static_cast<uint32_t>(AppManagerOpcode::ListApps),
@@ -34,7 +34,7 @@ static void list_apps_all(XBusClient* xbus, uint32_t page,
                    std::memcpy(&list, resp.payload_, sizeof(list));
 
                    if (list.count_ == 1) {
-                       AppEntry e;
+                       ListedApp e;
                        e.name       = list.app_.name_;
                        e.identifier = list.app_.identifier_;
                        e.version    = list.app_.version_;
@@ -76,10 +76,13 @@ int main() {
         status_label->setText("Refreshing…");
         app_list_col->clearChildren();
 
-        auto out = std::make_shared<std::vector<AppEntry>>();
+        auto out = std::make_shared<std::vector<ListedApp>>();
         list_apps_all(xbus, 0, out,
-            [app_list_col, status_label, rebuild](std::vector<AppEntry> apps) {
+            [app_list_col, status_label, rebuild](std::vector<ListedApp> apps) {
                 app_list_col->clearChildren();
+                // The person's own: the list has the system's too, and only the system's
+                // may be called com.freebsdx. (they can't be removed; Settings > Apps resets them).
+                std::erase_if(apps, [](const ListedApp& a) { return a.identifier.starts_with("com.freebsdx."); });
 
                 if (apps.empty()) {
                     auto empty = std::make_shared<TextWidget>("No apps installed.", 14.0f);
