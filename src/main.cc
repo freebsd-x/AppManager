@@ -1,4 +1,5 @@
 #include "xkit/widget.h"
+#include "xkit/translator.h"
 #include "xkit/application.h"
 #include "xkit/xbus_client.h"
 #include "shared/protocol.h"
@@ -53,17 +54,17 @@ static void list_apps_all(XBusClient* xbus, uint32_t page,
 
 int main() {
     // ── Mutable UI state ──────────────────────────────────────────────────
-    auto status_label = std::make_shared<TextWidget>("Ready.", 13.0f);
+    auto status_label = std::make_shared<TextWidget>(fbx::xkit::tr("Ready."), 13.0f);
     status_label->setColor({0.55f, 0.55f, 0.6f, 1.0f});
 
     auto progress_bar = std::make_shared<ProgressBarWidget>(0.0f);
 
     auto app_list_col = std::make_shared<FlexColumn>(
         std::vector<std::shared_ptr<Widget>>{
-            std::make_shared<TextWidget>("Loading…", 14.0f)});
+            std::make_shared<TextWidget>(fbx::xkit::tr("Loading…"), 14.0f)});
 
     auto path_input = std::make_shared<TextInputWidget>("");
-    path_input->setPlaceholder("/path/to/App.xpkg");
+    path_input->setPlaceholder(fbx::xkit::tr("/path/to/App.xpkg"));
 
     // ── Rebuild the installed-apps column (called after list_apps_all) ────
     // Use shared_ptr-to-function so the lambda can capture itself.
@@ -73,7 +74,7 @@ int main() {
         auto* xbus = XApplication::getBus();
         if (!xbus) return;
 
-        status_label->setText("Refreshing…");
+        status_label->setText(fbx::xkit::tr("Refreshing…"));
         app_list_col->clearChildren();
 
         auto out = std::make_shared<std::vector<ListedApp>>();
@@ -85,10 +86,10 @@ int main() {
                 std::erase_if(apps, [](const ListedApp& a) { return a.identifier.starts_with("com.freebsdx."); });
 
                 if (apps.empty()) {
-                    auto empty = std::make_shared<TextWidget>("No apps installed.", 14.0f);
+                    auto empty = std::make_shared<TextWidget>(fbx::xkit::tr("No apps installed."), 14.0f);
                     empty->setColor({0.6f, 0.6f, 0.65f, 1.0f});
                     app_list_col->addChild(empty);
-                    status_label->setText("0 apps installed.");
+                    status_label->setText(fbx::xkit::tr("0 apps installed."));
                     return;
                 }
 
@@ -106,11 +107,11 @@ int main() {
                     info_col->setGap(3);
 
                     auto remove_btn = std::make_shared<ButtonWidget>(
-                        std::make_shared<TextWidget>("Remove", 13.0f),
+                        std::make_shared<TextWidget>(fbx::xkit::tr("Remove"), 13.0f),
                         [captured_id, captured_name, status_label, rebuild]() {
                             auto* xbus = XApplication::getBus();
                             if (!xbus) return;
-                            status_label->setText("Removing " + captured_name + "…");
+                            status_label->setText(fbx::xkit::trf("Removing {0}…", {captured_name}));
                             AppIdentifierRequest req{};
                             std::strncpy(req.identifier_, captured_id.c_str(),
                                          sizeof(req.identifier_) - 1);
@@ -130,26 +131,26 @@ int main() {
                         app_list_col->addChild(std::make_shared<DividerWidget>(0.5f));
                 }
 
-                status_label->setText(std::to_string(apps.size()) + " app(s) installed.");
+                status_label->setText(fbx::xkit::trf(apps.size() == 1 ? "{0} app installed." : "{0} apps installed.", {std::to_string(apps.size())}));
             });
     };
 
     // ── Root layout ───────────────────────────────────────────────────────
-    auto title = std::make_shared<TextWidget>("App Manager", 28.0f);
+    auto title = std::make_shared<TextWidget>(fbx::xkit::tr("App Manager"), 28.0f);
     title->setPadding(8);
 
     // ── Install section ───────────────────────────────────────────────────
     auto install_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>("Install", 14.0f),
+        std::make_shared<TextWidget>(fbx::xkit::tr("Install"), 14.0f),
         [path_input, status_label]() {
             auto* xbus = XApplication::getBus();
             if (!xbus) return;
             std::string path = path_input->text();
             if (path.empty()) {
-                status_label->setText("Enter a .xpkg or .xapp path first.");
+                status_label->setText(fbx::xkit::tr("Enter a .xpkg or .xapp path first."));
                 return;
             }
-            status_label->setText("Requesting install…");
+            status_label->setText(fbx::xkit::tr("Requesting install…"));
             AppInstallRequest req{};
             std::strncpy(req.path_, path.c_str(), sizeof(req.path_) - 1);
             xbus->Call("com.freebsdx.AppManager",
@@ -167,13 +168,13 @@ int main() {
     input_row->setCrossAxisAlignment(CrossAxisAlignment::Center);
     path_input->setFlexGrow(1.0f);
 
-    auto install_header = std::make_shared<TextWidget>("INSTALL", 13.0f);
+    auto install_header = std::make_shared<TextWidget>(fbx::xkit::tr("INSTALL"), 13.0f);
     install_header->setColor({0.55f, 0.55f, 0.6f, 1.0f});
     install_header->setPadding(4);
 
     auto install_tile = std::make_shared<ListTileWidget>();
     install_tile
-        ->setTitle(std::make_shared<TextWidget>("Install from path", 15.0f))
+        ->setTitle(std::make_shared<TextWidget>(fbx::xkit::tr("Install from path"), 15.0f))
         .setSubtitle(input_row);
 
     auto s_install = std::make_shared<CardWidget>(
@@ -189,10 +190,10 @@ int main() {
 
     // ── Installed apps section ────────────────────────────────────────────
     auto refresh_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>("Refresh", 13.0f),
+        std::make_shared<TextWidget>(fbx::xkit::tr("Refresh"), 13.0f),
         [rebuild]() { if (*rebuild) (*rebuild)(); });
 
-    auto installed_header = std::make_shared<TextWidget>("INSTALLED APPS", 13.0f);
+    auto installed_header = std::make_shared<TextWidget>(fbx::xkit::tr("INSTALLED APPS"), 13.0f);
     installed_header->setColor({0.45f, 0.45f, 0.50f, 1.0f});   // reads on light and dark windows
     installed_header->setPadding(4);
 
@@ -203,7 +204,7 @@ int main() {
 
     auto s_apps = std::make_shared<CardWidget>(app_list_col);
 
-    auto signing_status = std::make_shared<TextWidget>("Loading signing policy…", 12.0f);
+    auto signing_status = std::make_shared<TextWidget>(fbx::xkit::tr("Loading signing policy…"), 12.0f);
     signing_status->setColor({0.55f, 0.55f, 0.6f, 1.0f});
 
     auto keys_col = std::make_shared<FlexColumn>(std::vector<std::shared_ptr<Widget>>{});
@@ -229,13 +230,13 @@ int main() {
                     keys_col->clearChildren();
                     if (lp.total_ == 0) {
                         auto empty = std::make_shared<TextWidget>(
-                            "No trusted keys. Add keys with 'xpkg trust <pubkey>'.", 12.0f);
+                            fbx::xkit::tr("No trusted keys. Add keys with 'xpkg trust <pubkey>'."), 12.0f);
                         empty->setColor({0.47f, 0.47f, 0.52f, 1.0f});   // reads on light and dark cards
                         keys_col->addChild(empty);
-                        signing_status->setText("0 trusted keys");
+                        signing_status->setText(fbx::xkit::tr("0 trusted keys"));
                         return;
                     }
-                    signing_status->setText(std::format("{} trusted key(s)", lp.total_));
+                    signing_status->setText(fbx::xkit::trf(lp.total_ == 1 ? "{0} trusted key" : "{0} trusted keys", {std::to_string(lp.total_)}));
                 }
 
                 for (uint32_t i = 0; i < lp.count_; ++i) {
@@ -257,7 +258,7 @@ int main() {
 
                     // Remove button
                     auto rm_btn = std::make_shared<ButtonWidget>(
-                        std::make_shared<TextWidget>("Remove", 12.0f),
+                        std::make_shared<TextWidget>(fbx::xkit::tr("Remove"), 12.0f),
                         [fp, load_keys_page]() {
                             auto* xbus = XApplication::getBus();
                             if (!xbus) return;
@@ -287,15 +288,15 @@ int main() {
 
     // Import key by path input
     auto key_path_input = std::make_shared<TextInputWidget>("");
-    key_path_input->setPlaceholder("/path/to/key.pub");
+    key_path_input->setPlaceholder(fbx::xkit::tr("/path/to/key.pub"));
     auto import_key_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>("Import Key", 13.0f),
+        std::make_shared<TextWidget>(fbx::xkit::tr("Import Key"), 13.0f),
         [key_path_input, signing_status, load_keys_page]() {
             auto* xbus = XApplication::getBus();
             if (!xbus) return;
             std::string path = key_path_input->text();
             if (path.empty()) {
-                signing_status->setText("Enter a .pub or .asc key file path first.");
+                signing_status->setText(fbx::xkit::tr("Enter a .pub or .asc key file path first."));
                 return;
             }
             PkgKeyImportRequest req{};
@@ -330,12 +331,12 @@ int main() {
             {reinterpret_cast<const uint8_t*>(&policy), sizeof(policy)},
             [signing_status, on](const XBusMessage&) {
                 signing_status->setText(on
-                    ? "Unsigned packages will be rejected."
-                    : "Unsigned packages allowed (warning only).");
+                    ? fbx::xkit::tr("Unsigned packages will be rejected.")
+                    : fbx::xkit::tr("Unsigned packages allowed (warning only)."));
             });
     });
 
-    auto switch_label = std::make_shared<TextWidget>("Require signed packages", 14.0f);
+    auto switch_label = std::make_shared<TextWidget>(fbx::xkit::tr("Require signed packages"), 14.0f);
     auto policy_row = std::make_shared<FlexRow>(
         std::vector<std::shared_ptr<Widget>>{switch_label,
             std::make_shared<Spacer>(1, 1, true), require_switch});
@@ -343,9 +344,9 @@ int main() {
     policy_row->setCrossAxisAlignment(CrossAxisAlignment::Center);
 
     auto signing_header_row = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{
-        std::make_shared<TextWidget>("PACKAGE SIGNING", 13.0f),
+        std::make_shared<TextWidget>(fbx::xkit::tr("PACKAGE SIGNING"), 13.0f),
         std::make_shared<Spacer>(1, 1, true),
-        std::make_shared<TextWidget>("xpkg sign/verify/trust", 11.0f)
+        std::make_shared<TextWidget>(fbx::xkit::tr("xpkg sign/verify/trust"), 11.0f)
     });
 
     auto s_signing = std::make_shared<CardWidget>(std::make_shared<FlexColumn>(
@@ -355,7 +356,7 @@ int main() {
             policy_row,
             std::make_shared<DividerWidget>(0.4f),
             std::make_shared<Spacer>(1, 4),
-            std::make_shared<TextWidget>("TRUSTED KEYS", 11.0f),
+            std::make_shared<TextWidget>(fbx::xkit::tr("TRUSTED KEYS"), 11.0f),
             std::make_shared<Spacer>(1, 4),
             std::make_shared<ScrollViewWidget>(keys_col),
             std::make_shared<Spacer>(1, 8),
@@ -386,7 +387,7 @@ int main() {
 
     return XApplication::Run(root, "/tmp/freebsdx.sock", true, false,
         [rebuild, status_label, progress_bar, load_keys_page, require_switch, signing_status](XBusClient& xbus) {
-            XApplication::setTitle("App Manager");
+            XApplication::setTitle(fbx::xkit::tr("App Manager"));
 
             // Initial load
             if (*rebuild) (*rebuild)();
@@ -400,8 +401,8 @@ int main() {
                     std::memcpy(&policy, resp.payload_, sizeof(policy));
                     require_switch->setValue(policy.require_signed_ != 0);
                     signing_status->setText(policy.require_signed_
-                        ? "Unsigned packages will be rejected."
-                        : "Unsigned packages allowed (warning only).");
+                        ? fbx::xkit::tr("Unsigned packages will be rejected.")
+                        : fbx::xkit::tr("Unsigned packages allowed (warning only)."));
                 });
             if (*load_keys_page) (*load_keys_page)(0);
 
@@ -422,8 +423,8 @@ int main() {
                                     std::memcpy(&p, resp.payload_, sizeof(p));
                                     require_switch->setValue(p.require_signed_ != 0);
                                     signing_status->setText(p.require_signed_
-                                        ? "Unsigned packages will be rejected."
-                                        : "Unsigned packages allowed (warning only).");
+                                        ? fbx::xkit::tr("Unsigned packages will be rejected.")
+                                        : fbx::xkit::tr("Unsigned packages allowed (warning only)."));
                                 });
                         }
                     }
