@@ -54,14 +54,14 @@ static void list_apps_all(XBusClient* xbus, uint32_t page,
 
 int main() {
     // ── Mutable UI state ──────────────────────────────────────────────────
-    auto status_label = std::make_shared<TextWidget>(fbx::xkit::tr("Ready."), 13.0f);
-    status_label->setColor({0.55f, 0.55f, 0.6f, 1.0f});
+    auto status_label = std::make_shared<TextWidget>(fbx::xkit::tr("Ready."), textSize(TextRole::Body));
+    status_label->setColor(ThemeRole::TextSecondary);
 
     auto progress_bar = std::make_shared<ProgressBarWidget>(0.0f);
 
     auto app_list_col = std::make_shared<FlexColumn>(
         std::vector<std::shared_ptr<Widget>>{
-            std::make_shared<TextWidget>(fbx::xkit::tr("Loading…"), 14.0f)});
+            std::make_shared<TextWidget>(fbx::xkit::tr("Loading…"), textSize(TextRole::Subtitle))});
 
     auto path_input = std::make_shared<TextInputWidget>("");
     path_input->setPlaceholder(fbx::xkit::tr("/path/to/App.xpkg"));
@@ -86,8 +86,8 @@ int main() {
                 std::erase_if(apps, [](const ListedApp& a) { return a.identifier.starts_with("com.freebsdx."); });
 
                 if (apps.empty()) {
-                    auto empty = std::make_shared<TextWidget>(fbx::xkit::tr("No apps installed."), 14.0f);
-                    empty->setColor({0.6f, 0.6f, 0.65f, 1.0f});
+                    auto empty = std::make_shared<TextWidget>(fbx::xkit::tr("No apps installed."), textSize(TextRole::Subtitle));
+                    empty->setColor(ThemeRole::TextSecondary);
                     app_list_col->addChild(empty);
                     status_label->setText(fbx::xkit::tr("0 apps installed."));
                     return;
@@ -97,17 +97,17 @@ int main() {
                     std::string captured_id   = apps[i].identifier;
                     std::string captured_name = apps[i].name;
 
-                    auto name_lbl = std::make_shared<TextWidget>(apps[i].name, 15.0f);
+                    auto name_lbl = std::make_shared<TextWidget>(apps[i].name, textSize(TextRole::Subtitle));
                     auto ver_lbl  = std::make_shared<TextWidget>(
-                        "v" + apps[i].version + "  •  " + apps[i].identifier, 12.0f);
-                    ver_lbl->setColor({0.55f, 0.55f, 0.6f, 1.0f});
+                        "v" + apps[i].version + "  •  " + apps[i].identifier, textSize(TextRole::Body));
+                    ver_lbl->setColor(ThemeRole::TextSecondary);
 
                     auto info_col = std::make_shared<FlexColumn>(
                         std::vector<std::shared_ptr<Widget>>{name_lbl, ver_lbl});
                     info_col->setGap(3);
 
                     auto remove_btn = std::make_shared<ButtonWidget>(
-                        std::make_shared<TextWidget>(fbx::xkit::tr("Remove"), 13.0f),
+                        std::make_shared<TextWidget>(fbx::xkit::tr("Remove"), textSize(TextRole::Body)),
                         [captured_id, captured_name, status_label, rebuild]() {
                             auto* xbus = XApplication::getBus();
                             if (!xbus) return;
@@ -136,12 +136,12 @@ int main() {
     };
 
     // ── Root layout ───────────────────────────────────────────────────────
-    auto title = std::make_shared<TextWidget>(fbx::xkit::tr("App Manager"), 28.0f);
+    auto title = std::make_shared<TextWidget>(fbx::xkit::tr("App Manager"), textSize(TextRole::LargeTitle));
     title->setPadding(8);
 
     // ── Install section ───────────────────────────────────────────────────
     auto install_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>(fbx::xkit::tr("Install"), 14.0f),
+        std::make_shared<TextWidget>(fbx::xkit::tr("Install"), textSize(TextRole::Body)),
         [path_input, status_label]() {
             auto* xbus = XApplication::getBus();
             if (!xbus) return;
@@ -168,13 +168,13 @@ int main() {
     input_row->setCrossAxisAlignment(CrossAxisAlignment::Center);
     path_input->setFlexGrow(1.0f);
 
-    auto install_header = std::make_shared<TextWidget>(fbx::xkit::tr("INSTALL"), 13.0f);
-    install_header->setColor({0.55f, 0.55f, 0.6f, 1.0f});
+    auto install_header = std::make_shared<TextWidget>(fbx::xkit::tr("INSTALL"), textSize(TextRole::Body));
+    install_header->setColor(ThemeRole::TextSecondary);
     install_header->setPadding(4);
 
     auto install_tile = std::make_shared<ListTileWidget>();
     install_tile
-        ->setTitle(std::make_shared<TextWidget>(fbx::xkit::tr("Install from path"), 15.0f))
+        ->setTitle(std::make_shared<TextWidget>(fbx::xkit::tr("Install from path"), textSize(TextRole::Subtitle)))
         .setSubtitle(input_row);
 
     auto s_install = std::make_shared<CardWidget>(
@@ -190,11 +190,11 @@ int main() {
 
     // ── Installed apps section ────────────────────────────────────────────
     auto refresh_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>(fbx::xkit::tr("Refresh"), 13.0f),
+        std::make_shared<TextWidget>(fbx::xkit::tr("Refresh"), textSize(TextRole::Body)),
         [rebuild]() { if (*rebuild) (*rebuild)(); });
 
-    auto installed_header = std::make_shared<TextWidget>(fbx::xkit::tr("INSTALLED APPS"), 13.0f);
-    installed_header->setColor({0.45f, 0.45f, 0.50f, 1.0f});   // reads on light and dark windows
+    auto installed_header = std::make_shared<TextWidget>(fbx::xkit::tr("INSTALLED APPS"), textSize(TextRole::Body));
+    installed_header->setColor(ThemeRole::TextSecondary);
     installed_header->setPadding(4);
 
     auto header_row = std::make_shared<FlexRow>(
@@ -204,8 +204,8 @@ int main() {
 
     auto s_apps = std::make_shared<CardWidget>(app_list_col);
 
-    auto signing_status = std::make_shared<TextWidget>(fbx::xkit::tr("Loading signing policy…"), 12.0f);
-    signing_status->setColor({0.55f, 0.55f, 0.6f, 1.0f});
+    auto signing_status = std::make_shared<TextWidget>(fbx::xkit::tr("Loading signing policy…"), textSize(TextRole::Body));
+    signing_status->setColor(ThemeRole::TextSecondary);
 
     auto keys_col = std::make_shared<FlexColumn>(std::vector<std::shared_ptr<Widget>>{});
 
@@ -230,8 +230,8 @@ int main() {
                     keys_col->clearChildren();
                     if (lp.total_ == 0) {
                         auto empty = std::make_shared<TextWidget>(
-                            fbx::xkit::tr("No trusted keys. Add keys with 'xpkg trust <pubkey>'."), 12.0f);
-                        empty->setColor({0.47f, 0.47f, 0.52f, 1.0f});   // reads on light and dark cards
+                            fbx::xkit::tr("No trusted keys. Add keys with 'xpkg trust <pubkey>'."), textSize(TextRole::Body));
+                        empty->setColor(ThemeRole::TextSecondary);
                         keys_col->addChild(empty);
                         signing_status->setText(fbx::xkit::tr("0 trusted keys"));
                         return;
@@ -247,10 +247,10 @@ int main() {
 
                     std::string type_label = (type == "ms") ? "[minisign]" : "[GPG]";
                     auto name_w = std::make_shared<TextWidget>(
-                        name.empty() ? fp : name, 14.0f);
+                        name.empty() ? fp : name, textSize(TextRole::Subtitle));
                     auto meta_w = std::make_shared<TextWidget>(
-                        type_label + "  " + fp, 11.0f);
-                    meta_w->setColor({0.5f, 0.5f, 0.6f, 1.0f});
+                        type_label + "  " + fp, textSize(TextRole::Caption));
+                    meta_w->setColor(ThemeRole::TextSecondary);
 
                     auto info_col = std::make_shared<FlexColumn>(
                         std::vector<std::shared_ptr<Widget>>{name_w, meta_w});
@@ -258,7 +258,7 @@ int main() {
 
                     // Remove button
                     auto rm_btn = std::make_shared<ButtonWidget>(
-                        std::make_shared<TextWidget>(fbx::xkit::tr("Remove"), 12.0f),
+                        std::make_shared<TextWidget>(fbx::xkit::tr("Remove"), textSize(TextRole::Body)),
                         [fp, load_keys_page]() {
                             auto* xbus = XApplication::getBus();
                             if (!xbus) return;
@@ -290,7 +290,7 @@ int main() {
     auto key_path_input = std::make_shared<TextInputWidget>("");
     key_path_input->setPlaceholder(fbx::xkit::tr("/path/to/key.pub"));
     auto import_key_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>(fbx::xkit::tr("Import Key"), 13.0f),
+        std::make_shared<TextWidget>(fbx::xkit::tr("Import Key"), textSize(TextRole::Body)),
         [key_path_input, signing_status, load_keys_page]() {
             auto* xbus = XApplication::getBus();
             if (!xbus) return;
@@ -336,7 +336,7 @@ int main() {
             });
     });
 
-    auto switch_label = std::make_shared<TextWidget>(fbx::xkit::tr("Require signed packages"), 14.0f);
+    auto switch_label = std::make_shared<TextWidget>(fbx::xkit::tr("Require signed packages"), textSize(TextRole::Subtitle));
     auto policy_row = std::make_shared<FlexRow>(
         std::vector<std::shared_ptr<Widget>>{switch_label,
             std::make_shared<Spacer>(1, 1, true), require_switch});
@@ -344,9 +344,9 @@ int main() {
     policy_row->setCrossAxisAlignment(CrossAxisAlignment::Center);
 
     auto signing_header_row = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{
-        std::make_shared<TextWidget>(fbx::xkit::tr("PACKAGE SIGNING"), 13.0f),
+        std::make_shared<TextWidget>(fbx::xkit::tr("PACKAGE SIGNING"), textSize(TextRole::Body)),
         std::make_shared<Spacer>(1, 1, true),
-        std::make_shared<TextWidget>(fbx::xkit::tr("xpkg sign/verify/trust"), 11.0f)
+        std::make_shared<TextWidget>(fbx::xkit::tr("xpkg sign/verify/trust"), textSize(TextRole::Caption))
     });
 
     auto s_signing = std::make_shared<CardWidget>(std::make_shared<FlexColumn>(
@@ -356,7 +356,7 @@ int main() {
             policy_row,
             std::make_shared<DividerWidget>(0.4f),
             std::make_shared<Spacer>(1, 4),
-            std::make_shared<TextWidget>(fbx::xkit::tr("TRUSTED KEYS"), 11.0f),
+            std::make_shared<TextWidget>(fbx::xkit::tr("TRUSTED KEYS"), textSize(TextRole::Caption)),
             std::make_shared<Spacer>(1, 4),
             std::make_shared<ScrollViewWidget>(keys_col),
             std::make_shared<Spacer>(1, 8),
