@@ -1,4 +1,5 @@
 #include "xkit/widget.h"
+#include "xkit/dialog.h"
 #include "xkit/translator.h"
 #include "xkit/application.h"
 #include "xkit/xbus_client.h"
@@ -109,6 +110,7 @@ int main() {
                     auto remove_btn = std::make_shared<ButtonWidget>(
                         std::make_shared<TextWidget>(fbx::xkit::tr("Remove"), textSize(TextRole::Body)),
                         [captured_id, captured_name, status_label, rebuild]() {
+                          Dialog::confirm(fbx::xkit::trf("Uninstall {0}?", {captured_name}), "What it saved is kept, and is there again if you install it again.", "Remove", [=] {
                             auto* xbus = XApplication::getBus();
                             if (!xbus) return;
                             status_label->setText(fbx::xkit::trf("Removing {0}…", {captured_name}));
@@ -121,7 +123,9 @@ int main() {
                                        [](const XBusMessage&) {
                                            // Progress arrives via broadcast
                                        });
+                          });
                         });
+                    remove_btn->setAccessibilityLabel(fbx::xkit::trf("Remove {0}", {captured_name}));
 
                     auto tile = std::make_shared<ListTileWidget>();
                     tile->setTitle(info_col).setTrailing(remove_btn);
@@ -260,6 +264,7 @@ int main() {
                     auto rm_btn = std::make_shared<ButtonWidget>(
                         std::make_shared<TextWidget>(fbx::xkit::tr("Remove"), textSize(TextRole::Body)),
                         [fp, load_keys_page]() {
+                          Dialog::confirm("Remove this key?", "Packages signed with it aren't trusted any more. To trust them again, the key has to be imported again.", "Remove", [=] {
                             auto* xbus = XApplication::getBus();
                             if (!xbus) return;
                             PkgKeyIdRequest req{};
@@ -271,7 +276,9 @@ int main() {
                                 [load_keys_page](const XBusMessage&) {
                                     if (*load_keys_page) (*load_keys_page)(0);
                                 });
+                          });
                         });
+                    rm_btn->setAccessibilityLabel(fbx::xkit::trf("Remove {0}", {name.empty() ? fp : name}));
 
                     auto tile = std::make_shared<ListTileWidget>();
                     tile->setTitle(info_col).setTrailing(rm_btn);
