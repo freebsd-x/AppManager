@@ -9,6 +9,7 @@
 #include <iostream>
 #include <vector>
 #include <string>
+#include <utility>
 #include <functional>
 
 using namespace fbx::xkit;
@@ -70,17 +71,19 @@ int main() {
     // ── Rebuild the installed-apps column (called after list_apps_all) ────
     // Use shared_ptr-to-function so the lambda can capture itself.
     auto rebuild = std::make_shared<std::function<void()>>();
+    // What became of an install: it stays said when the list is read again after it.
+    auto outcome = std::make_shared<std::string>();
 
-    *rebuild = [app_list_col, status_label, rebuild]() {
+    *rebuild = [app_list_col, status_label, rebuild, outcome]() {
         auto* xbus = XApplication::getBus();
         if (!xbus) return;
 
-        status_label->setText(fbx::xkit::tr("Refreshing…"));
+        if (outcome->empty()) status_label->setText(fbx::xkit::tr("Refreshing…"));
         app_list_col->clearChildren();
 
         auto out = std::make_shared<std::vector<ListedApp>>();
         list_apps_all(xbus, 0, out,
-            [app_list_col, status_label, rebuild](std::vector<ListedApp> apps) {
+            [app_list_col, status_label, rebuild, said = std::exchange(*outcome, {})](std::vector<ListedApp> apps) {
                 app_list_col->clearChildren();
                 // The person's own: the list has the system's too, and only the system's
                 // may be called com.freebsdx. (they can't be removed; Settings > Apps resets them).
@@ -90,7 +93,7 @@ int main() {
                     auto empty = std::make_shared<TextWidget>(fbx::xkit::tr("No apps installed."), textSize(TextRole::Subtitle));
                     empty->setColor(ThemeRole::TextSecondary);
                     app_list_col->addChild(empty);
-                    status_label->setText(fbx::xkit::tr("0 apps installed."));
+                    status_label->setText(said.empty() ? fbx::xkit::tr("0 apps installed.") : said);
                     return;
                 }
 
@@ -135,7 +138,7 @@ int main() {
                         app_list_col->addChild(std::make_shared<DividerWidget>(0.5f));
                 }
 
-                status_label->setText(fbx::xkit::trf(apps.size() == 1 ? "{0} app installed." : "{0} apps installed.", {std::to_string(apps.size())}));
+                status_label->setText(!said.empty() ? said : fbx::xkit::trf(apps.size() == 1 ? "{0} app installed." : "{0} apps installed.", {std::to_string(apps.size())}));
             });
     };
 
@@ -217,16 +220,21 @@ int main() {
 
     // Paginated key list loader
     auto load_keys_page = std::make_shared<std::function<void(uint32_t)>>();
-    *load_keys_page = [keys_col, signing_status, load_keys_page](uint32_t page) {
+    // Asked for twice at once (a key removed, and the news of it): the later one counts, or
+    // every key would be there twice.
+    auto reading = std::make_shared<uint32_t>(0);
+    *load_keys_page = [keys_col, signing_status, load_keys_page, reading](uint32_t page) {
         auto* xbus = XApplication::getBus();
         if (!xbus) return;
 
         PkgKeyPageRequest req{};
         req.page_ = page;
+        if (page == 0) ++*reading;
         xbus->Call("com.freebsdx.PackageSigning",
             static_cast<uint32_t>(PackageSigningOpcode::ListKeys),
             {reinterpret_cast<const uint8_t*>(&req), sizeof(req)},
-            [keys_col, signing_status, load_keys_page, page](const XBusMessage& resp) {
+            [keys_col, signing_status, load_keys_page, page, reading, mine = *reading](const XBusMessage& resp) {
+                if (mine != *reading) return;
                 PkgKeyListPage lp{};
                 std::memcpy(&lp, resp.payload_, sizeof(lp));
 
@@ -393,7 +401,7 @@ int main() {
     auto root = std::make_shared<ScrollViewWidget>(content);
 
     return XApplication::Run(root, "/tmp/freebsdx.sock", true, false,
-        [rebuild, status_label, progress_bar, load_keys_page, require_switch, signing_status](XBusClient& xbus) {
+        [rebuild, outcome, status_label, progress_bar, load_keys_page, require_switch, signing_status](XBusClient& xbus) {
             XApplication::setTitle(fbx::xkit::tr("App Manager"));
 
             // Initial load
@@ -414,7 +422,7 @@ int main() {
             if (*load_keys_page) (*load_keys_page)(0);
 
             // Broadcast handler
-            xbus.OnBroadcast([rebuild, status_label, progress_bar, load_keys_page, require_switch,
+            xbus.OnBroadcast([rebuild, outcome, status_label, progress_bar, load_keys_page, require_switch,
                                signing_status](const XBusMessage& msg) {
 
                 if (std::strcmp(msg.service_name_, "com.freebsdx.PackageSigning") == 0) {
@@ -445,11 +453,12 @@ int main() {
                 AppInstallProgress prog{};
                 std::memcpy(&prog, msg.payload_, sizeof(prog));
 
-                status_label->setText(std::string(prog.message_));
+                status_label->setText(fbx::xkit::tr(std::string(prog.message_, ::strnlen(prog.message_, sizeof(prog.message_)))));
                 progress_bar->setValue(static_cast<float>(prog.percent_) / 100.0f);
 
                 // On success (1) or error (2), refresh the list.
                 if (prog.status_ == 1 || prog.status_ == 2) {
+                    *outcome = fbx::xkit::tr(std::string(prog.message_, ::strnlen(prog.message_, sizeof(prog.message_))));
                     if (*rebuild) (*rebuild)();
                 }
             });
