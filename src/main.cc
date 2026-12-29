@@ -4,8 +4,10 @@
 #include "xkit/application.h"
 #include "xkit/xbus_client.h"
 #include "shared/protocol.h"
+#include <cstdlib>
 #include <memory>
 #include <cstring>
+#include <algorithm>
 #include <iostream>
 #include <vector>
 #include <string>
@@ -56,7 +58,8 @@ static void list_apps_all(XBusClient* xbus, uint32_t page,
 // with a name or a path in it.
 static std::string inWords(const std::string& s) {
     for (const char* form : {"{0} installed successfully.", "{0} uninstalled.", "Installing {0}…", "Removing {0}…", "Locating {0}…", "File not found: {0}", "App not found: {0}",
-                             "Copy failed: {0}", "Removal failed: {0}", "Signature OK — {0}", "Signature verification failed: {0}", "Invalid or missing manifest.json in {0}"}) {
+                             "Copy failed: {0}", "Removal failed: {0}", "Signature OK — {0}", "Signature verification failed: {0}", "Invalid or missing manifest.json in {0}",
+                             "Key file not found: {0}", "Key imported: {0}", "Key not found: {0}"}) {
         const std::string f = form;
         const size_t at = f.find("{0}");
         const std::string before = f.substr(0, at), after = f.substr(at + 3);
@@ -64,6 +67,15 @@ static std::string inWords(const std::string& s) {
             return fbx::xkit::trf(f, {s.substr(before.size(), s.size() - before.size() - after.size())});
     }
     return fbx::xkit::tr(s);
+}
+
+// A path as it's typed or pasted: without the blanks around it, and "~" is the home folder.
+static std::string typedPath(std::string path) {
+    path.erase(0, std::min(path.find_first_not_of(" \t\r\n"), path.size()));
+    path.erase(path.find_last_not_of(" \t\r\n") + 1);
+    const char* home = std::getenv("HOME");
+    if (home && (path == "~" || path.starts_with("~/"))) path = home + path.substr(1);
+    return path;
 }
 
 // ─── main ─────────────────────────────────────────────────────────────────────
@@ -166,13 +178,17 @@ int main() {
         [path_input, status_label]() {
             auto* xbus = XApplication::getBus();
             if (!xbus) return;
-            std::string path = path_input->text();
+            const std::string path = typedPath(path_input->text());
             if (path.empty()) {
                 status_label->setText(fbx::xkit::tr("Enter a .xpkg or .xapp path first."));
                 return;
             }
-            status_label->setText(fbx::xkit::tr("Requesting install…"));
             AppInstallRequest req{};
+            if (path.size() >= sizeof(req.path_)) {           // (cut short it'd be another file, or none)
+                status_label->setText(fbx::xkit::tr("The path is too long. Move the file to a folder nearer the top."));
+                return;
+            }
+            status_label->setText(fbx::xkit::tr("Requesting install…"));
             std::strncpy(req.path_, path.c_str(), sizeof(req.path_) - 1);
             xbus->Call("com.freebsdx.AppManager",
                        static_cast<uint32_t>(AppManagerOpcode::Install),
@@ -323,12 +339,16 @@ int main() {
         [key_path_input, signing_status, load_keys_page]() {
             auto* xbus = XApplication::getBus();
             if (!xbus) return;
-            std::string path = key_path_input->text();
+            const std::string path = typedPath(key_path_input->text());
             if (path.empty()) {
                 signing_status->setText(fbx::xkit::tr("Enter a .pub or .asc key file path first."));
                 return;
             }
             PkgKeyImportRequest req{};
+            if (path.size() >= sizeof(req.path_)) {
+                signing_status->setText(fbx::xkit::tr("The path is too long. Move the file to a folder nearer the top."));
+                return;
+            }
             std::strncpy(req.path_, path.c_str(), sizeof(req.path_) - 1);
             xbus->Call("com.freebsdx.PackageSigning",
                 static_cast<uint32_t>(PackageSigningOpcode::ImportKey),
@@ -336,7 +356,7 @@ int main() {
                 [signing_status, load_keys_page](const XBusMessage& resp) {
                     PkgSigningStatusResponse sr{};
                     std::memcpy(&sr, resp.payload_, sizeof(sr));
-                    signing_status->setText(std::string(sr.message_));
+                    signing_status->setText(inWords(std::string(sr.message_, ::strnlen(sr.message_, sizeof(sr.message_)))));
                     if (sr.success_ && *load_keys_page) (*load_keys_page)(0);
                 });
         });
