@@ -52,6 +52,20 @@ static void list_apps_all(XBusClient* xbus, uint32_t page,
                });
 }
 
+// What the desktop says of an install, in the person's language: it says it in English, some
+// with a name or a path in it.
+static std::string inWords(const std::string& s) {
+    for (const char* form : {"{0} installed successfully.", "{0} uninstalled.", "Installing {0}…", "Removing {0}…", "Locating {0}…", "File not found: {0}", "App not found: {0}",
+                             "Copy failed: {0}", "Removal failed: {0}", "Signature OK — {0}", "Signature verification failed: {0}", "Invalid or missing manifest.json in {0}"}) {
+        const std::string f = form;
+        const size_t at = f.find("{0}");
+        const std::string before = f.substr(0, at), after = f.substr(at + 3);
+        if (s.size() > before.size() + after.size() && s.starts_with(before) && s.ends_with(after))
+            return fbx::xkit::trf(f, {s.substr(before.size(), s.size() - before.size() - after.size())});
+    }
+    return fbx::xkit::tr(s);
+}
+
 // ─── main ─────────────────────────────────────────────────────────────────────
 
 int main() {
@@ -453,12 +467,12 @@ int main() {
                 AppInstallProgress prog{};
                 std::memcpy(&prog, msg.payload_, sizeof(prog));
 
-                status_label->setText(fbx::xkit::tr(std::string(prog.message_, ::strnlen(prog.message_, sizeof(prog.message_)))));
+                status_label->setText(inWords(std::string(prog.message_, ::strnlen(prog.message_, sizeof(prog.message_)))));
                 progress_bar->setValue(static_cast<float>(prog.percent_) / 100.0f);
 
                 // On success (1) or error (2), refresh the list.
                 if (prog.status_ == 1 || prog.status_ == 2) {
-                    *outcome = fbx::xkit::tr(std::string(prog.message_, ::strnlen(prog.message_, sizeof(prog.message_))));
+                    *outcome = inWords(std::string(prog.message_, ::strnlen(prog.message_, sizeof(prog.message_))));
                     if (*rebuild) (*rebuild)();
                 }
             });
