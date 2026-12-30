@@ -173,9 +173,9 @@ int main() {
     title->setPadding(8);
 
     // ── Install section ───────────────────────────────────────────────────
-    auto install_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>(fbx::xkit::tr("Install"), textSize(TextRole::Body)),
-        [path_input, status_label]() {
+    // (Its button, and Enter in the field.)
+    const std::function<void()> install =
+        [path_input = path_input.get(), status_label]() {
             auto* xbus = XApplication::getBus();
             if (!xbus) return;
             const std::string path = typedPath(path_input->text());
@@ -196,7 +196,10 @@ int main() {
                        [](const XBusMessage&) {
                            // ACK; real progress comes from broadcast
                        });
-        });
+        };
+    auto install_btn = std::make_shared<ButtonWidget>(
+        std::make_shared<TextWidget>(fbx::xkit::tr("Install"), textSize(TextRole::Body)), install);
+    path_input->setOnSubmit([install](const std::string&) { install(); });
 
     auto input_row = std::make_shared<FlexRow>(
         std::vector<std::shared_ptr<Widget>>{path_input, install_btn});
@@ -334,9 +337,8 @@ int main() {
     // Import key by path input
     auto key_path_input = std::make_shared<TextInputWidget>("");
     key_path_input->setPlaceholder(fbx::xkit::tr("/path/to/key.pub"));
-    auto import_key_btn = std::make_shared<ButtonWidget>(
-        std::make_shared<TextWidget>(fbx::xkit::tr("Import Key"), textSize(TextRole::Body)),
-        [key_path_input, signing_status, load_keys_page]() {
+    const std::function<void()> import_key =
+        [key_path_input = key_path_input.get(), signing_status, load_keys_page]() {
             auto* xbus = XApplication::getBus();
             if (!xbus) return;
             const std::string path = typedPath(key_path_input->text());
@@ -359,7 +361,10 @@ int main() {
                     signing_status->setText(inWords(std::string(sr.message_, ::strnlen(sr.message_, sizeof(sr.message_)))));
                     if (sr.success_ && *load_keys_page) (*load_keys_page)(0);
                 });
-        });
+        };
+    auto import_key_btn = std::make_shared<ButtonWidget>(
+        std::make_shared<TextWidget>(fbx::xkit::tr("Import Key"), textSize(TextRole::Body)), import_key);
+    key_path_input->setOnSubmit([import_key](const std::string&) { import_key(); });
 
     auto key_import_row = std::make_shared<FlexRow>(
         std::vector<std::shared_ptr<Widget>>{key_path_input, import_key_btn});
