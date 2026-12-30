@@ -374,7 +374,7 @@ int main() {
     key_path_input->setFlexGrow(1.0f);
 
     // Policy switch row
-    require_switch->setOnChanged([signing_status](bool on) {
+    require_switch->setOnChanged([signing_status, me = std::weak_ptr(require_switch)](bool on) {
         auto* xbus = XApplication::getBus();
         if (!xbus) return;
         PkgSigningPolicy policy{};
@@ -383,7 +383,15 @@ int main() {
         xbus->Call("com.freebsdx.PackageSigning",
             static_cast<uint32_t>(PackageSigningOpcode::SetPolicy),
             {reinterpret_cast<const uint8_t*>(&policy), sizeof(policy)},
-            [signing_status, on](const XBusMessage&) {
+            [signing_status, me, on](const XBusMessage& answer) {
+                PkgSigningStatusResponse said{};
+                std::memcpy(&said, answer.payload_, sizeof(said));
+                said.message_[sizeof(said.message_) - 1] = '\0';
+                if (!said.success_) {              // (not kept: it's as it was)
+                    if (const auto sw = me.lock()) sw->setValue(!on);
+                    signing_status->setText(fbx::xkit::tr(said.message_));
+                    return;
+                }
                 signing_status->setText(on
                     ? fbx::xkit::tr("Unsigned packages will be rejected.")
                     : fbx::xkit::tr("Unsigned packages allowed (warning only)."));
